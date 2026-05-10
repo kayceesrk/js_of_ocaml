@@ -2758,19 +2758,66 @@ let from_exe
         globals.is_exported.(n) <- true);
   let p = parse_bytecode code globals debug_data in
   (* register predefined exception *)
+  let predef_exn_indices =
+    List.fold_left
+      predefined_exceptions
+      ~init:Stdlib.IntSet.empty
+      ~f:(fun acc (i, _) -> Stdlib.IntSet.add i acc)
+  in
   let body =
-    List.fold_left predefined_exceptions ~init:[] ~f:(fun body (i, name) ->
-        globals.named_value.(i) <- Some name;
-        let body = register_global ~force:true globals i body in
-        globals.is_exported.(i) <- false;
-        body)
+    if toplevel_extend
+    then begin
+      (* In toplevel-extend mode, the host already has predefined exceptions
+         registered. Re-creating fresh exn instances and overwriting the
+         host's [caml_global_data.Out_of_memory], [.Not_found], ... would
+         silently break [try ... with Not_found ->] handlers in code that
+         already captured the host's instances -- the bundle's local
+         [Not_found] (a fresh object from [Let (x, Constant ...)]) would
+         have a different physical identity from the one the host raised.
+         Skip the re-registration; the constants fold below also skips
+         predef indices, and we bind each predef variable to a runtime
+         lookup of [caml_global_data.<name>] so handlers compare against
+         the same value the runtime raises. *)
+      List.iter predefined_exceptions ~f:(fun (i, name) ->
+          globals.named_value.(i) <- Some name;
+          globals.is_exported.(i) <- false);
+      []
+    end
+    else
+      List.fold_left predefined_exceptions ~init:[] ~f:(fun body (i, name) ->
+          globals.named_value.(i) <- Some name;
+          let body = register_global ~force:true globals i body in
+          globals.is_exported.(i) <- false;
+          body)
   in
   let body =
     Array.fold_right_i globals.constants ~init:body ~f:(fun i _ l ->
         match globals.vars.(i) with
         | Some x when globals.is_const.(i) ->
-            let l = register_global globals i l in
-            Let (x, Constant globals.constants.(i)) :: l
+            if toplevel_extend && Stdlib.IntSet.mem i predef_exn_indices
+            then
+              (* Bind this predef variable to the host's existing exn
+                 instance via [caml_global_data.<name>] so try/with
+                 handlers in the bundle compare against the same value
+                 the runtime raises from caml_raise_not_found etc. *)
+              let name =
+                match globals.named_value.(i) with
+                | Some n -> n
+                | None -> assert false
+              in
+              let gdata = Var.fresh () in
+              Let (gdata, Prim (Extern "caml_get_global_data", []))
+              :: Let
+                   ( x
+                   , Prim
+                       ( Extern "caml_js_get"
+                       , [ Pv gdata
+                         ; Pc (NativeString (Code.Native_string.of_string name))
+                         ] ) )
+              :: l
+            else
+              let l = register_global globals i l in
+              Let (x, Constant globals.constants.(i)) :: l
         | _ -> l)
   in
   let body =

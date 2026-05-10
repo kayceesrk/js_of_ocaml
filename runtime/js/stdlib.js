@@ -264,6 +264,15 @@ var jsoo_toplevel_reloc = undefined;
 //Requires: jsoo_toplevel_reloc
 function caml_register_global(n, v, name_opt) {
   if (name_opt) {
+    // If a module of this name is already registered (because the host
+    // toplevel that loaded us already linked it), keep the existing
+    // value. The new bundle's re-linked copy of e.g. Stdlib__Format
+    // has its own DLS keys; overwriting the host's would silently
+    // detach already-running code from its formatters and surface
+    // later as Not_found from caml_callback. Idempotent registration
+    // on the name lets toplevel-extend bundles compose with the host
+    // without disturbing its module state.
+    if (caml_global_data[name_opt] !== undefined) return;
     var name = name_opt;
     if (jsoo_toplevel_reloc) {
       n = caml_callback(jsoo_toplevel_reloc, [name]);

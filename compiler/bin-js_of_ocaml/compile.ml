@@ -197,7 +197,7 @@ let run
         Some (String.Hashtbl.fold (fun cmi () acc -> cmi :: acc) t [])
   in
   let runtime_files =
-    if (not no_runtime) && (toplevel || dynlink)
+    if (not no_runtime) && (toplevel || dynlink) && not toplevel_extend
     then
       let add_if_absent x l = if List.mem ~eq:String.equal x l then l else x :: l in
       runtime_files_from_cmdline
@@ -439,8 +439,14 @@ let run
           if times () then Format.eprintf "  parsing: %a@." Timer.print t1;
           let standalone = not toplevel_extend in
           let build_info_kind = if toplevel_extend then `Cma else `Exe in
+          (* In toplevel-extend mode the host already provides the runtime,
+             so we link only the primitives actually referenced by the
+             bundle's IR rather than [`All]. The cma path uses the same
+             [`Needed] strategy via [output_partial]. Picking [`No] here
+             skipped legitimately-needed primitives and surfaced as
+             [Not_found] at load time when the bundle tried to call them. *)
           let link_mode =
-            if toplevel_extend then `No else if linkall then `All else `Needed
+            if toplevel_extend then `Needed else if linkall then `All else `Needed
           in
           output_gen
             ~write_shape:false

@@ -323,8 +323,12 @@ class MlFakeDevice {
 
   register(name, content) {
     var file;
-    if (this.content[name])
-      caml_raise_sys_error(this.nm(name) + " : file already exists");
+    // If a file of this name is already registered, treat the second
+    // registration as idempotent rather than raising. Bundles loaded
+    // into a host that already populated /static/cmis/ (toplevel-extend
+    // composition) re-emit the same cmi files; an exception here would
+    // abort the bundle's IIFE before module registration completes.
+    if (this.content[name]) return;
     if (caml_is_ml_bytes(content)) file = new MlFakeFile(content);
     if (caml_is_ml_string(content))
       file = new MlFakeFile(caml_bytes_of_string(content));
