@@ -48,6 +48,7 @@ val from_exe :
      ?includes:string list
   -> linkall:bool
   -> link_info:bool
+  -> ?toplevel_extend:bool
   -> include_cmis:bool
   -> ?exported_unit:string list
   -> ?debug:bool

@@ -70,6 +70,7 @@ type t =
   ; linkall : bool
   ; toplevel : bool
   ; export_file : string option
+  ; toplevel_extend : bool
   ; no_cmis : bool
   ; (* filesystem *)
     include_dirs : string list
@@ -229,6 +230,18 @@ let options =
     in
     Arg.(value & opt (some string) None & info [ "export" ] ~docs:toplevel_section ~doc)
   in
+  let toplevel_extend =
+    let doc =
+      "Build a non-standalone bundle (kind=cma shape) from a single bytecode \
+       executable, intended to be loaded into an existing in-browser toplevel \
+       without resetting its environment. Implies --toplevel. Skips the \
+       caml_global_data.{symbols,sections,prim_count,aliases} writes that \
+       caml_main-style initialization performs, and skips re-registration of \
+       predefined exceptions, so the host toplevel's symbol table and exn \
+       instances remain intact."
+    in
+    Arg.(value & flag & info [ "toplevel-extend" ] ~docs:toplevel_section ~doc)
+  in
   let dynlink =
     let doc =
       "Enable dynlink of bytecode files.  Use this if you want to be able to use the \
@@ -314,6 +327,7 @@ let options =
       linkall
       toplevel
       export_file
+      toplevel_extend
       wrap_with_fun
       include_dirs
       fs_files
@@ -391,8 +405,9 @@ let options =
       ; dynlink
       ; linkall
       ; target_env
-      ; toplevel
+      ; toplevel = toplevel || toplevel_extend
       ; export_file
+      ; toplevel_extend
       ; include_dirs
       ; runtime_files
       ; no_runtime
@@ -419,6 +434,7 @@ let options =
       $ linkall
       $ toplevel
       $ export_file
+      $ toplevel_extend
       $ wrap_with_function
       $ include_dirs
       $ fs_files
@@ -648,6 +664,7 @@ let options_runtime_only =
       ; target_env
       ; toplevel
       ; export_file = None
+      ; toplevel_extend = false
       ; include_dirs
       ; runtime_files
       ; no_runtime

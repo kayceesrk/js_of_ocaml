@@ -43,6 +43,7 @@ type t =
   ; linkall : bool
   ; toplevel : bool
   ; export_file : string option
+  ; toplevel_extend : bool
   ; no_cmis : bool
   ; (* filesystem *)
     include_dirs : string list

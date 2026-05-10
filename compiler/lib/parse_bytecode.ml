@@ -2695,6 +2695,7 @@ let from_exe
     ?(includes = [])
     ~linkall
     ~link_info
+    ?(toplevel_extend = false)
     ~include_cmis
     ?exported_unit
     ?(debug = false)
@@ -2773,7 +2774,7 @@ let from_exe
         | _ -> l)
   in
   let body =
-    if link_info
+    if link_info && not toplevel_extend
     then
       let symbols_array =
         Ocaml_compiler.Symtable.GlobalMap.fold

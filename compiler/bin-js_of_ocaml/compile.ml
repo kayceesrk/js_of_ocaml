@@ -147,6 +147,7 @@ let run
     ; linkall
     ; target_env
     ; toplevel
+    ; toplevel_extend
     ; no_cmis
     ; include_dirs
     ; fs_files
@@ -429,17 +430,23 @@ let run
               ~includes:include_dirs
               ~include_cmis
               ~link_info:(toplevel || dynlink)
+              ~toplevel_extend
               ~linkall
               ?exported_unit
               ~debug:need_debug
               ic
           in
           if times () then Format.eprintf "  parsing: %a@." Timer.print t1;
+          let standalone = not toplevel_extend in
+          let build_info_kind = if toplevel_extend then `Cma else `Exe in
+          let link_mode =
+            if toplevel_extend then `No else if linkall then `All else `Needed
+          in
           output_gen
             ~write_shape:false
-            ~standalone:true
+            ~standalone
             ~custom_header
-            ~build_info:(Build_info.create `Exe)
+            ~build_info:(Build_info.create build_info_kind)
             ~source_map
             (fst output_file)
             (fun ~standalone ~shapes ~source_map output_file ->
@@ -449,7 +456,7 @@ let run
                 ~standalone
                 ~shapes
                 ~source_map
-                ~link:(if linkall then `All else `Needed)
+                ~link:link_mode
                 output_file
               |> sourcemap_of_info ~base:source_map_base)
       | `Cmo cmo ->
