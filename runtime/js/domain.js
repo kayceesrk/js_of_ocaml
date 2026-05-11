@@ -6,6 +6,24 @@ var caml_domain_dls = [0];
 //Requires: caml_domain_dls
 //Version: >= 5
 function caml_domain_dls_set(a) {
+  // [Stdlib.Domain.DLS.init] calls [set_dls_state (Obj_opt.fresh ())]
+  // at module init time, which would wipe the host's populated DLS
+  // state when a [--toplevel-extend] extension bundle re-runs stdlib
+  // init. Format.str_formatter, Random state, etc. all live as DLS
+  // slots; replacing the host's array with a fresh empty one detaches
+  // every captured DLS-backed binding (e.g. Format.flush_str_formatter
+  // then returns the empty string, breaking merlin's type printer).
+  //
+  // Preserve already-populated entries when replacing.
+  if (caml_domain_dls && a && a !== caml_domain_dls) {
+    var max = caml_domain_dls.length;
+    if (a.length > max) max = a.length;
+    for (var i = 0; i < max; i++) {
+      if (a[i] === undefined && caml_domain_dls[i] !== undefined) {
+        a[i] = caml_domain_dls[i];
+      }
+    }
+  }
   caml_domain_dls = a;
 }
 
